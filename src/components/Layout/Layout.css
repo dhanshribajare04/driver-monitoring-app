@@ -1,0 +1,39 @@
+.sound-controls {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  gap: 10px;
+}
+
+.sound-btn {
+  background: white;
+  border: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: var(--transition);
+  font-size: 1.2rem;
+  color: var(--dark);
+}
+
+.sound-btn:hover {
+  transform: scale(1.1);
+}
+
+.sound-btn.muted {
+  background: var(--danger);
+  color: white;
+}
+
+.sound-btn.playing {
+  background: var(--success);
+  color: white;
+  animation: pulse 2s infinite;
+}
