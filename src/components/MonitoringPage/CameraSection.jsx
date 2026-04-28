@@ -1,10 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { FaVideo, FaUpload, FaChartLine, FaFilePdf, FaCamera } from 'react-icons/fa';
 
-const CameraSection = ({ cameraRef, uploadedImageRef, onAnalyze, onGenerateReport, isAnalyzing }) => {
+const CameraSection = ({ cameraRef, uploadedImageRef, videoRef, onAnalyze, onGenerateReport, isAnalyzing }) => {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [hasImage, setHasImage] = useState(false);
-  const videoRef = useRef(null);
   const fileInputRef = useRef(null);
 
   const toggleCamera = async () => {

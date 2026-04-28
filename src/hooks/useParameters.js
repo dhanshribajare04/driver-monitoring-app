@@ -19,15 +19,39 @@ export const useParameters = () => {
   const updateStats = useCallback((params) => {
     let safetyScore = 100;
     
-    if (params.speed > 80) safetyScore -= 20;
+    // Speed impact
     if (params.speed > 100) safetyScore -= 30;
-    if (params.heartRate > 90) safetyScore -= 15;
-    if (params.heartRate > 110) safetyScore -= 25;
-    if (params.stress > 5) safetyScore -= 10;
-    if (params.stress > 7) safetyScore -= 20;
+    else if (params.speed > 80) safetyScore -= 20;
+    else if (params.speed > 60) safetyScore -= 10;
     
-    return Math.max(0, safetyScore);
+    // Heart rate impact
+    if (params.heartRate > 110) safetyScore -= 25;
+    else if (params.heartRate > 100) safetyScore -= 15;
+    else if (params.heartRate > 90) safetyScore -= 10;
+    
+    // Stress impact
+    if (params.stress > 8) safetyScore -= 20;
+    else if (params.stress > 7) safetyScore -= 15;
+    else if (params.stress > 5) safetyScore -= 10;
+    else if (params.stress > 4) safetyScore -= 5;
+    
+    return Math.max(0, Math.min(100, safetyScore));
   }, []);
 
-  return { parameters, updateParameter, updateStats };
+  // Get numerical data formatted for backend
+  const getNumericalDataForBackend = useCallback(() => {
+    return {
+      speed: parameters.speed,
+      steering_angle: parameters.steering,
+      heart_rate: parameters.heartRate,
+      stress_level: parameters.stress.toString()
+    };
+  }, [parameters]);
+
+  return { 
+    parameters, 
+    updateParameter, 
+    updateStats,
+    getNumericalDataForBackend 
+  };
 };
