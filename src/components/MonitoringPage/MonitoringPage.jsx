@@ -128,63 +128,164 @@ const MonitoringPage = ({ onBack, isMuted, isCalmingAudioPlaying, setIsCalmingAu
       let riskLevel = 'safe';
       let title = '';
       let description = '';
+      let voiceMessage = '';
       
-      // Handle fusion result
+      // Handle fusion result from backend
       if (result.fusion_result) {
-        if (result.fusion_result.includes('Critical') || result.fusion_result.includes('Drowsy')) {
+        const fusionResult = result.fusion_result.toLowerCase();
+        
+        if (fusionResult.includes('critical') || fusionResult.includes('drowsy') || fusionResult.includes('🚨')) {
           riskLevel = 'danger';
-        } else if (result.fusion_result.includes('Warning') || result.fusion_result.includes('Risky')) {
+          title = '🚨 CRITICAL ALERT - Driver Drowsiness Detected';
+          description = result.fusion_result;
+          voiceMessage = 'Critical alert! Driver drowsiness detected. Please pull over immediately and take a rest.';
+          audioService.playAlertSound('danger');
+        } 
+        else if (fusionResult.includes('warning') || fusionResult.includes('risky') || fusionResult.includes('⚠️')) {
           riskLevel = 'moderate';
+          title = '⚠️ WARNING - Risky Behavior Detected';
+          description = result.fusion_result;
+          voiceMessage = 'Warning! Risky driving behavior detected. Please pay attention to the road.';
+          audioService.playAlertSound('moderate');
         }
-        title = result.fusion_result;
-        description = `CNN: ${result.cnn_prediction || 'N/A'} | RF: ${result.rf_prediction || 'N/A'}`;
+        else if (fusionResult.includes('safe') || fusionResult.includes('alert') || fusionResult.includes('✅')) {
+          riskLevel = 'safe';
+          title = '✅ SAFE - Driver Alert';
+          description = result.fusion_result;
+          voiceMessage = 'Good job! Safe driving detected. Keep up the good work.';
+          // Optional: play success sound for safe driving
+          // audioService.playSuccessSound();
+        }
+        else {
+          riskLevel = 'moderate';
+          title = '⚠️ General Warning';
+          description = result.fusion_result;
+          voiceMessage = 'Please pay attention to your driving.';
+          audioService.playAlertSound('moderate');
+        }
       } 
       // Handle RF prediction only
       else if (result.rf_prediction) {
-        if (result.rf_prediction === 'drowsy') {
+        const rfPred = result.rf_prediction.toLowerCase();
+        
+        if (rfPred === 'drowsy') {
           riskLevel = 'danger';
           title = '🚨 CRITICAL - Driver Drowsiness Detected';
           description = 'Driver showing signs of drowsiness based on sensor data';
-        } else if (result.rf_prediction === 'distracted') {
+          voiceMessage = 'Critical alert! You are showing signs of drowsiness. Please pull over and rest immediately.';
+          audioService.playAlertSound('danger');
+        } 
+        else if (rfPred === 'distracted') {
           riskLevel = 'moderate';
           title = '⚠️ WARNING - Distracted Driving';
           description = 'Driver showing signs of distraction';
-        } else {
+          voiceMessage = 'Warning! You seem distracted. Please focus on the road.';
+          audioService.playAlertSound('moderate');
+        } 
+        else {
+          riskLevel = 'safe';
           title = '✅ SAFE - Driver Alert';
           description = 'Driver is attentive and focused';
+          voiceMessage = 'Great! You are driving safely. Stay alert and continue safe driving.';
         }
       }
       // Handle CNN prediction only
       else if (result.cnn_prediction) {
-        if (result.cnn_prediction === 'closed_eyes' || result.cnn_prediction === 'yawn') {
+        const cnnPred = result.cnn_prediction.toLowerCase();
+        
+        if (cnnPred === 'closed_eyes') {
           riskLevel = 'danger';
-          title = '🚨 CRITICAL - Drowsiness Detected';
-          description = `Driver detected with ${result.cnn_prediction}`;
-        } else {
-          title = '✅ SAFE - Driver Alert';
-          description = `Driver eyes open and attentive`;
+          title = '🚨 CRITICAL - Eyes Closed Detected';
+          description = 'Driver detected with eyes closed';
+          voiceMessage = 'Critical alert! Your eyes are closed. Please open your eyes and stay awake.';
+          audioService.playAlertSound('danger');
+        } 
+        else if (cnnPred === 'yawn') {
+          riskLevel = 'moderate';
+          title = '⚠️ WARNING - Yawning Detected';
+          description = 'Driver detected yawning';
+          voiceMessage = 'Warning! You are yawning. Consider taking a break soon.';
+          audioService.playAlertSound('moderate');
+        }
+        else if (cnnPred === 'open_eyes') {
+          riskLevel = 'safe';
+          title = '✅ SAFE - Eyes Open';
+          description = 'Driver eyes open and attentive';
+          voiceMessage = 'Good! Your eyes are open and you are attentive. Keep driving safely.';
+        }
+        else if (cnnPred === 'not_yawn') {
+          riskLevel = 'safe';
+          title = '✅ SAFE - Normal';
+          description = 'Driver appears normal and attentive';
+          voiceMessage = 'Safe driving detected. You appear focused and alert.';
+        }
+        else {
+          riskLevel = 'safe';
+          title = '✅ SAFE - Normal';
+          description = 'Driver appears normal';
+          voiceMessage = 'Safe driving detected. Continue driving safely.';
         }
       }
       
-      setPredictionResult({ riskLevel, title, description, fullResponse: result });
+      // Update prediction result in UI
+      setPredictionResult({ 
+        riskLevel, 
+        title, 
+        description, 
+        fullResponse: result 
+      });
       
-      // Voice alerts and sound effects
+      // Voice alerts based on risk level
       if (riskLevel === 'danger') {
-        voiceService.speakAlert('danger', title);
-        audioService.playAlertSound('danger');
+        // Stop calming audio if playing during danger
+        if (isCalmingAudioPlaying) {
+          setIsCalmingAudioPlaying(false);
+          audioService.stopCalmingAudio();
+        }
+        // Speak danger message with critical urgency
+        voiceService.speakAlert('danger', voiceMessage);
+        // Reduce safety score
         setSafetyScore(Math.max(0, safetyScore - 30));
-      } else if (riskLevel === 'moderate') {
-        voiceService.speakAlert('moderate', title);
-        audioService.playAlertSound('moderate');
+        // Add to activity feed
+        addActivity(`🔴 ${title}`, 'danger');
+      } 
+      else if (riskLevel === 'moderate') {
+        // Stop calming audio if playing during warning
+        if (isCalmingAudioPlaying) {
+          setIsCalmingAudioPlaying(false);
+          audioService.stopCalmingAudio();
+        }
+        // Speak warning message with high urgency
+        voiceService.speakAlert('moderate', voiceMessage);
+        // Reduce safety score
         setSafetyScore(Math.max(0, safetyScore - 15));
-      } else {
-        voiceService.speak('Safe driving detected. Keep it up!', 'calm');
+        // Add to activity feed
+        addActivity(`🟡 ${title}`, 'warning');
+      } 
+      else {
+        // Safe driving - speak positive message with calm urgency
+        voiceService.speak(voiceMessage, 'calm');
+        // Increase safety score
         setSafetyScore(Math.min(100, safetyScore + 5));
+        // Add to activity feed
+        addActivity(`🟢 ${title}`, 'success');
+      }
+      
+      // Add detailed prediction info to activity feed
+      if (result.cnn_prediction) {
+        addActivity(`CNN Analysis: ${result.cnn_prediction}`, 'info');
+      }
+      if (result.rf_prediction) {
+        addActivity(`RF Analysis: ${result.rf_prediction}`, 'info');
       }
       
     } catch (error) {
       console.error('Analysis error:', error);
       addActivity(`Backend error: ${error.message}`, 'danger');
+      
+      // Error voice alert
+      voiceService.speak('Unable to connect to AI backend. Please check if the server is running.', 'high');
+      
       setPredictionResult({ 
         riskLevel: 'danger', 
         title: '⚠️ Backend Connection Error', 
@@ -196,14 +297,6 @@ const MonitoringPage = ({ onBack, isMuted, isCalmingAudioPlaying, setIsCalmingAu
   };
 
   const handleGenerateReport = () => {
-    const reportData = {
-      parameters,
-      safetyScore,
-      activities,
-      predictionResult,
-      timestamp: new Date().toISOString()
-    };
-    
     const reportContent = `
 ╔══════════════════════════════════════════════════════════════╗
 ║               DRIVER BEHAVIOR ANALYSIS REPORT                ║
